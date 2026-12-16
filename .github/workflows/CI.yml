@@ -1,42 +1,62 @@
-name: Build and Push Docker Image
+name: Build, scan and publish Docker image
 on:
   push:
-    branches:
-      - master
-env:
-  REGISTRY: ghcr.io
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
-  build-and-push:
+  build-and-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t frontend-app:${{ github.sha }} .
+      - name: Scan image before publication
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: frontend-app:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+          format: table
+      - name: Save scanned image
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        run: docker save frontend-app:${{ github.sha }} -o "$RUNNER_TEMP/frontend-image.tar"
+      - name: Upload scanned image
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@v4
+        with:
+          name: scanned-image
+          path: ${{ runner.temp }}/frontend-image.tar
+          retention-days: 1
+
+  publish:
+    needs: build-and-scan
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
+      - uses: actions/download-artifact@v4
+        with:
+          name: scanned-image
+          path: ${{ runner.temp }}
+      - name: Load scanned image
+        run: docker load -i "$RUNNER_TEMP/frontend-image.tar"
       - name: Login to GHCR
         uses: docker/login-action@v3
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build and Push
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          tags: |
-            ghcr.io/suntao2022/frontend-app:latest
-            ghcr.io/suntao2022/frontend-app:${{ github.sha }}
-      - name: Scan image for vulnerabilities
-        uses: aquasecurity/trivy-action@master
-        with:
-          image-ref: ghcr.io/suntao2022/frontend-app:latest
-          severity: CRITICAL,HIGH
-          exit-code: '1'
-
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish scanned image
+        run: |
+          docker tag frontend-app:${{ github.sha }} ghcr.io/suntao2022/frontend-app:${{ github.sha }}
+          docker tag frontend-app:${{ github.sha }} ghcr.io/suntao2022/frontend-app:latest
+          docker push ghcr.io/suntao2022/frontend-app:${{ github.sha }}
+          docker push ghcr.io/suntao2022/frontend-app:latest

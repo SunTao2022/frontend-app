@@ -10,11 +10,11 @@ A personal container/DevOps lab using a Vite frontend, multi-stage Docker build,
 Git push to master
   └─ GitHub Actions
       ├─ Build Docker image (Node/Vite → Nginx)
-      ├─ Publish image to GHCR (latest + commit SHA)
-      └─ Scan published image with Trivy (HIGH/CRITICAL)
+      ├─ Scan local image with Trivy (HIGH/CRITICAL)
+      └─ Publish the scanned image to GHCR only after a passing scan
 
 Kubernetes (manual deployment)
-  ├─ Deployment: 4 Nginx frontend replicas
+  ├─ Deployment: 4 Nginx frontend replicas, HTTP probes and resource settings
   ├─ nginx-prometheus-exporter sidecar
   ├─ Service: HTTP + metrics
   ├─ ServiceMonitor: Prometheus Operator discovery
@@ -25,7 +25,7 @@ Kubernetes (manual deployment)
 
 - `Dockerfile`: multi-stage application build and Nginx image.
 - `nginx.conf`: SPA fallback and Nginx status endpoint.
-- `.github/workflows/CI.yml`: image build, GHCR publish, Trivy scan.
+- `.github/workflows/CI.yml`: image build, pre-publication Trivy scan, GHCR publish.
 - `k8s/deployment.yml`: Deployment, exporter sidecar, and Service.
 - `k8s/servicemonitor.yml` and `k8s/prometheusrule.yml`: monitoring and alert configuration.
 
@@ -56,14 +56,14 @@ The monitoring manifests assume a Prometheus release label `release: monitoring`
 
 ## CI evidence
 
-[Successful build and image publishing run](https://github.com/SunTao2022/frontend-app/actions/runs/32654323711).
+[Historical successful build and image publishing run (previous workflow)](https://github.com/SunTao2022/frontend-app/actions/runs/32654323711).
 
 ## Known limitations / next steps
 
-- The current workflow publishes **before** the Trivy scan. A failing scan blocks the CI job but does not roll back an already-pushed image.
+- The revised workflow scans the exact local image before publishing it. Pull requests do not publish. A separate publishing job uses the repository-scoped `GITHUB_TOKEN`; existing GHCR packages may need to grant this repository Actions write access. Review the latest Actions results before relying on the new workflow.
 - Deployment manifests pin a specific image SHA and are **not** automatically updated by CI.
-- Add readiness/liveness probes and resource settings for the primary application container.
-- Pin the Trivy GitHub Action to a reviewed version or commit; evaluate using GitHub's short-lived token for GHCR where appropriate.
+- The main container has HTTP readiness/liveness probes and example resource requests and limits; tune them against measured workload performance.
+- The Trivy action is pinned to the verified v0.36.0 commit. Review and update dependencies periodically.
 - Confirm that the Nginx exporter can access `stub_status` and that Prometheus correctly discovers the metrics Service.
 
 ## Author
