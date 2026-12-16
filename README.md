@@ -23,7 +23,7 @@ Kubernetes (manual deployment)
 
 ## Repository contents
 
-- `Dockerfile`: multi-stage application build and Nginx image.
+- `Dockerfile`: multi-stage application build and Nginx image, with Alpine runtime security updates.
 - `nginx.conf`: SPA fallback and Nginx status endpoint.
 - `.github/workflows/CI.yml`: image build, pre-publication Trivy scan, GHCR publish.
 - `k8s/deployment.yml`: Deployment, exporter sidecar, and Service.
@@ -59,6 +59,8 @@ The monitoring manifests assume a Prometheus release label `release: monitoring`
 [Historical successful build and image publishing run (previous workflow)](https://github.com/SunTao2022/frontend-app/actions/runs/32654323711).
 
 ## Known limitations / next steps
+
+- Review build-stage npm audit results separately from runtime image scanning; the Vite development dependency and its lockfile need periodic updates.
 
 - The revised workflow scans the exact local image before publishing it. Pull requests do not publish. A separate publishing job uses the repository-scoped `GITHUB_TOKEN`; existing GHCR packages may need to grant this repository Actions write access. Review the latest Actions results before relying on the new workflow.
 - Deployment manifests pin a specific image SHA and are **not** automatically updated by CI.

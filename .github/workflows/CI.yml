@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build image
-        run: docker build -t frontend-app:${{ github.sha }} .
+        run: docker build --pull -t frontend-app:${{ github.sha }} .
       - name: Scan image before publication
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

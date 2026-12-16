@@ -26,6 +26,9 @@ RUN npm run build
 # =========================
 FROM nginx:alpine
 
+# Install available security updates for the Alpine runtime packages.
+RUN apk upgrade --no-cache
+
 # 删除默认 nginx 页面
 RUN rm -rf /usr/share/nginx/html/*
 
